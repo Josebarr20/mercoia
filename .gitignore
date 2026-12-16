@@ -1,4 +1,4 @@
-# --- Datos: viven en Google Drive (ver README, "Estructura esperada del dataset") ---
+# --- Datos: las fotos originales viven en Google Drive; la base de entrenamiento (Algorithm/data_v4_512) sí se versiona ---
 Algorithm/Our_dataset_sin_segmen/
 Algorithm/data/
 Algorithm/data_etq/

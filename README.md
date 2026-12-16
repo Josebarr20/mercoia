@@ -10,9 +10,13 @@
   <img src="https://img.shields.io/badge/PyTorch-2.13-ee4c2c?style=flat-square" alt="PyTorch">
 </p>
 
-**MercoIA** es una plataforma digital para consultar precios en mercados mayoristas y detectar de forma temprana enfermedades en cultivos, desde WhatsApp. Este repositorio contiene el módulo de **detección de enfermedades en mora, piña y banano** a partir de fotos tomadas con celular: la base de datos etiquetada, el código que la construye y los modelos de clasificación, uno por fruta.
+Este repositorio es el **módulo de detección de enfermedades de MercoIA**: recibe la foto de un fruto de mora, piña o banano tomada con el celular y dice si está sano o enfermo; en mora indica además si es antracnosis o moho gris. Es el módulo que responde cuando alguien envía una foto de su cultivo por WhatsApp.
 
-Las fotos se segmentan con SAM 3 en recortes de un fruto (o un racimo, en banano), los recortes se etiquetan a mano y con ellos se entrena el clasificador de cada fruta.
+Aquí están las tres piezas del módulo:
+
+- **Base de datos:** las etiquetas de 5 385 recortes de fruto revisados a mano con el agrónomo del proyecto, las 3 647 imágenes con que se entrenan los modelos y el código que arma la base a partir de las fotos (segmentación con SAM 3, etiquetado y revisión).
+- **Modelos:** los pesos del clasificador de cada fruta, listos para usar.
+- **Inferencia y evaluación:** el script que clasifica un recorte, las fotos reservadas para la prueba final y los resultados.
 
 | Fruta | Modelo | Clases | F1 macro (validación cruzada) | Prueba final |
 |---|---|---|---:|---:|
@@ -37,7 +41,7 @@ Las fotos se segmentan con SAM 3 en recortes de un fruto (o un racimo, en banano
 ```bash
 git clone https://github.com/Josebarr20/mercoia
 cd mercoia
-git lfs pull                       # los pesos están en Git LFS (2,2 GB)
+git lfs pull                       # pesos e imágenes están en Git LFS (2,9 GB)
 conda create -n mercoia python=3.14
 conda activate mercoia
 pip install -r requirements.txt
@@ -58,7 +62,7 @@ python inferencia.py --pesos pesos/pina_convnext_tiny.pth --entrada pina_test
 - Con varios archivos en `--pesos` se promedian las probabilidades de las redes.
 - Si la carpeta trae un `etiquetas.csv`, el script compara cada predicción con su etiqueta e informa la exactitud.
 - Las redes DINOv2 descargan su código con `torch.hub` la primera vez, así que esa vez hace falta internet.
-- Hace falta [Git LFS](https://git-lfs.com) para bajar los pesos.
+- Hace falta [Git LFS](https://git-lfs.com) para bajar los pesos y las imágenes.
 
 ## Base de datos
 
@@ -96,7 +100,7 @@ Criterios de etiquetado:
 
 ### Base de entrenamiento
 
-Los modelos se entrenan con 3 647 recortes de esa base, llevados a 512 px y agrupados en las clases que predice cada modelo. La lista exacta, recorte por recorte, está en [`dataset_entrenamiento.csv`](Algorithm/codes/Dataset_codes/data/dataset_entrenamiento.csv).
+Los modelos se entrenan con 3 647 recortes de esa base, llevados a 512 px y agrupados en las clases que predice cada modelo. Las imágenes están en [`Algorithm/data_v4_512/`](Algorithm/data_v4_512/), una carpeta por clase, y la lista, recorte por recorte, en [`dataset_entrenamiento.csv`](Algorithm/codes/Dataset_codes/data/dataset_entrenamiento.csv).
 
 | Fruta | Clases | Recortes |
 |---|---|---:|
@@ -111,7 +115,8 @@ Los modelos se entrenan con 3 647 recortes de esa base, llevados a 512 px y agru
 
 - **Fotos:** `<Fruta>_<Mes>_<DD>_<N>`, con la fecha real de captura (por ejemplo `Banan_Jun_10_25.jpg`).
 - **Recortes:** `<foto>_<NN>.png` (por ejemplo `Banan_Jun_10_25_00.png`).
-- **Imágenes:** están en Google Drive, en la carpeta [`ORGANIZACION BASE DE DATOS`](https://drive.google.com/drive/folders/1wzLPTt5SAcdei6OD2aFI09X8UzJqQ7CC), con acceso para el equipo del proyecto. Este repositorio lleva las etiquetas y el código, no las imágenes.
+- **En este repositorio:** la base de entrenamiento (`Algorithm/data_v4_512/`) y la prueba final (`inferencia/*_test`).
+- **En Google Drive:** las fotos originales completas y todos los recortes, en la carpeta [`ORGANIZACION BASE DE DATOS`](https://drive.google.com/drive/folders/1wzLPTt5SAcdei6OD2aFI09X8UzJqQ7CC), con acceso para el equipo del proyecto.
 
 ```
 ORGANIZACION BASE DE DATOS/
@@ -201,7 +206,7 @@ python Algorithm/codes/Dataset_codes/recuento_pdf.py                     # recue
 
 Los scripts esperan las fotos en `Algorithm/Our_dataset_sin_segmen/{Moras,Pinas,bananos}` y los recortes en `dataset_segm/{Moras,Pinas,Bananos}`.
 
-**Entrenar un modelo.** `cv.py` espera la base de entrenamiento en una carpeta con una subcarpeta por clase (`Algorithm/data_v4_512/<clase>/*.png`), según `dataset_entrenamiento.csv`.
+**Entrenar un modelo.** `cv.py` lee la base de entrenamiento de `Algorithm/data_v4_512/`, que tiene una subcarpeta por clase.
 
 ```bash
 cd sota_networks/ajuste
@@ -220,6 +225,7 @@ Las redes DINOv2 se afinan con `--modelo dinov2_vitb14_ft --opt adamw --lr 1e-5 
 ```
 mercoia/
 ├── README.md · title.png · requirements.txt
+├── Algorithm/data_v4_512/<clase>/       # base de entrenamiento: 3 647 recortes de 512 px (Git LFS)
 ├── Algorithm/codes/
 │   ├── efficenet.py                     # transformaciones, partición por foto, utilidades de entrenamiento
 │   └── Dataset_codes/
