@@ -7,6 +7,9 @@ Uso:
   python revision_sesion.py generar --base <etiquetas.csv anterior> --carpeta data/revision_2026-10-21
   python revision_sesion.py descartar --carpeta data/revision_2026-10-21 --lamina mora_01 3 7 15
   python revision_sesion.py descartar --carpeta ... --lamina mora_01            (lámina revisada sin descartes)
+Imágenes dudosas (las que la red falla casi siempre, de sota_networks/ajuste/analizar.py):
+  python revision_sesion.py dudosas --fruta pina --lista <ajuste/dudosas_pina.csv> --carpeta data/revision_dudosas_2026-10-22
+  python revision_sesion.py decidir --carpeta ... --lamina pina_dudosas_01 --descartar 2 9 --clase sana 3 4 --clase pudricion 7
 """
 import argparse
 import csv
@@ -177,8 +180,87 @@ def resolver(args):
   print(f"{args.lamina}: {len(args.b)} toman b, {len(args.descartar)} descartados, {len(cf) - len(args.b) - len(args.descartar)} quedan con a")
 
 
+def dudosas(args):
+  """Láminas de las imágenes que casi todas las configuraciones fallan (sota_networks/ajuste/analizar.py), con su
+  etiqueta actual y lo que dice la red. Las láminas de otras frutas en laminas.tsv se conservan."""
+  etq = leer(CSV)
+  por_nombre = {Path(o).name: o for o in etq}
+  lista = list(csv.DictReader(open(args.lista, encoding="utf-8")))
+  out = AQUI / args.carpeta; out.mkdir(parents=True, exist_ok=True)
+  previas = list(csv.DictReader(open(out / "laminas.tsv", encoding="utf-8"), delimiter="\t")) if (out / "laminas.tsv").exists() else []
+  filas = [r for r in previas if not r["lamina"].startswith(f"{args.fruta}_dudosas_")]
+  n_lam = (len(lista) + POR_LAMINA - 1) // POR_LAMINA
+  corta = lambda c: c.split("_", 1)[1].replace("_", " ")
+  for i in range(n_lam):
+    lote = lista[i * POR_LAMINA:(i + 1) * POR_LAMINA]
+    lamina = f"{args.fruta}_dudosas_{i + 1:02d}"
+    W, H = COLS * CELDA + 10, 40 + ((len(lote) + COLS - 1) // COLS) * (CELDA + 34)
+    hoja = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(hoja)
+    d.text((10, 8), f"{args.fruta.upper()} · imágenes que la red falla casi siempre · lámina {i + 1} de {n_lam}"
+                    f"  (etiqueta actual / lo que dice la red)", fill="black", font=fuente(19))
+    for k, r in enumerate(lote):
+      obj = por_nombre[r["imagen"]]
+      x, y = 10 + (k % COLS) * CELDA, 40 + (k // COLS) * (CELDA + 34)
+      im = Image.open(SEGM / obj).convert("RGB"); im.thumbnail((CELDA - 12, CELDA - 12))
+      hoja.paste(im, (x + (CELDA - 12 - im.width) // 2, y + (CELDA - 12 - im.height) // 2))
+      num = str(k + 1)
+      d.rectangle((x, y, x + 12 + 12 * len(num), y + 26), fill="black"); d.text((x + 6, y + 2), num, fill="white", font=fuente(20))
+      d.text((x, y + CELDA - 8), Path(obj).stem[:26], fill="#666", font=fuente(12))
+      d.text((x, y + CELDA + 6), f"{corta(etq[obj])}  /  red: {corta(r['prediccion'])}", fill="#b2182b", font=fuente(13))
+      filas.append({"lamina": lamina, "num": k + 1, "objeto": obj, "clase_actual": etq[obj]})
+    hoja.save(out / f"{lamina}.png")
+  with open(out / "laminas.tsv", "w", newline="", encoding="utf-8") as fh:
+    w = csv.DictWriter(fh, fieldnames=["lamina", "num", "objeto", "clase_actual"], delimiter="\t"); w.writeheader(); w.writerows(filas)
+  print(f"{args.fruta}: {len(lista)} imágenes dudosas en {n_lam} láminas -> {out}")
+
+
+def decidir(args):
+  """Aplica en una lámina: --descartar N... y --clase CLASE N... (repetible); el resto se mantiene."""
+  out = AQUI / args.carpeta
+  lam = {int(r["num"]): r for r in csv.DictReader(open(out / "laminas.tsv", encoding="utf-8"), delimiter="\t") if r["lamina"] == args.lamina}
+  if not lam:
+    raise SystemExit(f"No existe la lámina {args.lamina}")
+  pref = next(iter(lam.values()))["clase_actual"].split("_")[0]
+  filas = list(csv.DictReader(open(CSV, encoding="utf-8"))); por_obj = {r["objeto"]: r for r in filas}
+  validas = {r["clase"] for r in filas if r["clase"].startswith(pref + "_")}
+  nueva = {n: f"{pref}_descartado" for n in args.descartar}
+  for clase, *nums in args.clase:
+    clase = clase if clase.startswith(pref + "_") else f"{pref}_{clase}"
+    if clase not in validas:
+      raise SystemExit(f"Clase '{clase}' no existe. Válidas: {sorted(validas)}")
+    for n in map(int, nums):
+      if n in nueva:
+        raise SystemExit(f"El {n} tiene dos decisiones")
+      nueva[n] = clase
+  fuera = [n for n in nueva if n not in lam]
+  if fuera:
+    raise SystemExit(f"La lámina {args.lamina} tiene {len(lam)} recortes; fuera de rango: {fuera}")
+  registro = []
+  for n, r in sorted(lam.items()):
+    actual = por_obj[r["objeto"]]["clase"]
+    if n in nueva:
+      por_obj[r["objeto"]]["clase"] = nueva[n]
+    registro.append({"lamina": args.lamina, "num": n, "objeto": r["objeto"], "clase_actual": actual,
+                     "decision": nueva.get(n, "mantener"), "fecha": datetime.now().isoformat(timespec="seconds")})
+  tmp = CSV.with_name(CSV.name + ".tmp")
+  with open(tmp, "w", newline="", encoding="utf-8") as fh:
+    w = csv.DictWriter(fh, fieldnames=["objeto", "fruta", "clase"]); w.writeheader(); w.writerows(filas)
+  tmp.replace(CSV)
+  dec = out / "decisiones.tsv"; nuevo = not dec.exists()
+  with open(dec, "a", newline="", encoding="utf-8") as fh:
+    w = csv.DictWriter(fh, fieldnames=list(registro[0]), delimiter="\t")
+    if nuevo: w.writeheader()
+    w.writerows(registro)
+  print(f"{args.lamina}: " + ", ".join(f"{v}: {c}" for c, v in Counter(nueva.values()).items()) + f"; {len(lam) - len(nueva)} se mantienen")
+
+
 if __name__ == "__main__":
   p = argparse.ArgumentParser(); sub = p.add_subparsers(dest="cmd", required=True)
+  u = sub.add_parser("dudosas"); u.add_argument("--fruta", required=True); u.add_argument("--lista", required=True)
+  u.add_argument("--carpeta", required=True)
+  e = sub.add_parser("decidir"); e.add_argument("--carpeta", required=True); e.add_argument("--lamina", required=True)
+  e.add_argument("--descartar", nargs="*", type=int, default=[])
+  e.add_argument("--clase", nargs="+", action="append", default=[], metavar=("CLASE", "N"), help="p. ej. --clase sana 3 4")
   g = sub.add_parser("generar"); g.add_argument("--base", required=True); g.add_argument("--carpeta", required=True)
   d = sub.add_parser("descartar"); d.add_argument("--carpeta", required=True); d.add_argument("--lamina", required=True)
   d.add_argument("numeros", nargs="*", type=int)
@@ -186,4 +268,5 @@ if __name__ == "__main__":
   r = sub.add_parser("resolver"); r.add_argument("--carpeta", required=True); r.add_argument("--lamina", required=True)
   r.add_argument("--b", nargs="*", type=int, default=[]); r.add_argument("--descartar", nargs="*", type=int, default=[])
   a = p.parse_args()
-  {"generar": generar, "descartar": descartar, "conflictos": conflictos, "resolver": resolver}[a.cmd](a)
+  {"generar": generar, "descartar": descartar, "conflictos": conflictos, "resolver": resolver,
+   "dudosas": dudosas, "decidir": decidir}[a.cmd](a)

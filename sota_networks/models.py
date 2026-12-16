@@ -32,7 +32,14 @@ DINOV2 = {
     "dinov2_vitb14_lineal": ("dinov2_vitb14", 768),
 }
 
-DISPONIBLES = list(TORCHVISION) + list(DINOV2) + ["timm:<nombre>"]
+# DINOv2 afinado completo (no congelado): cabeza sobre [CLS, media de parches] -> 2 * dim
+DINOV2_FT = {
+    "dinov2_vits14_ft": ("dinov2_vits14", 384),
+    "dinov2_vitb14_ft": ("dinov2_vitb14", 768),
+    "dinov2_vitl14_ft": ("dinov2_vitl14", 1024),
+}
+
+DISPONIBLES = list(TORCHVISION) + list(DINOV2) + list(DINOV2_FT) + ["timm:<nombre>"]
 
 
 def _get(obj, k):
@@ -83,6 +90,25 @@ def _dinov2(nombre, n, pretrained):
     return m, m.cabeza
 
 
+class DinoAfinado(nn.Module):
+    """DINOv2 entrenable + nn.Linear sobre [CLS, media de los parches] (lo que mejor separa en la sonda congelada)."""
+
+    def __init__(self, backbone, dim, n):
+        super().__init__()
+        self.backbone = backbone
+        self.cabeza = nn.Linear(2 * dim, n)
+
+    def forward(self, x):
+        o = self.backbone.forward_features(x)
+        return self.cabeza(torch.cat([o["x_norm_clstoken"], o["x_norm_patchtokens"].mean(1)], 1))
+
+
+def _dinov2_ft(nombre, n, pretrained):
+    hub, dim = DINOV2_FT[nombre]
+    m = DinoAfinado(torch.hub.load("facebookresearch/dinov2", hub, pretrained=pretrained), dim, n)
+    return m, m.cabeza
+
+
 def _timm(nombre, n, pretrained):
     import timm  # dependencia opcional: pip install timm
     m = timm.create_model(nombre[len("timm:"):], pretrained=pretrained, num_classes=n)
@@ -95,6 +121,8 @@ def construir(nombre, n, pretrained=True):
         return _torchvision(nombre, n, pretrained)
     if nombre in DINOV2:
         return _dinov2(nombre, n, pretrained)
+    if nombre in DINOV2_FT:
+        return _dinov2_ft(nombre, n, pretrained)
     if nombre.startswith("timm:"):
         return _timm(nombre, n, pretrained)
     raise ValueError(f"Modelo '{nombre}' no reconocido. Disponibles: {DISPONIBLES}")

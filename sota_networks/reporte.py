@@ -8,7 +8,6 @@ Salida:
     reporte/reporte_<fruta>_<split>.pdf  y  reporte/especificaciones_<fruta>.csv
 """
 import argparse
-import os
 import csv
 import sys
 import time
@@ -52,8 +51,8 @@ def curvas_wandb(entity, project, split_tag, fruta="mora", tag=""):
   """{(modelo, aug): (train_acc[], val_acc[])} desde wandb, solo runs de la fruta y el split dados."""
   out = {}
   for r in wandb.Api().runs(f"{entity}/{project}"):
-    if split_tag not in r.name or not r.name.startswith(fruta + "_"):
-      continue
+    if split_tag not in r.name or not r.name.startswith(fruta + "_") or r.state != "finished":
+      continue                                     # las corridas interrumpidas o fallidas no cuentan
     if (tag and not r.name.endswith(tag)) or (not tag and ("_data_" in r.name or "_balance" in r.name)):
       continue
     modelo = r.name.split("_lr_")[0][len(fruta) + 1:]
@@ -109,7 +108,7 @@ def main(args):
   base.fijar_semilla(args.seed)
   ds = solo_fruta(base.ImageFolderSinVacias(args.data, transform=base.construir_transforms(224)[1]), args.fruta)
   clases, n = ds.classes, len(ds.classes)
-  idx_tr, idx_va, idx_te, _ = base.dividir_por_grupo(ds.samples, "fruto", args.p_train, args.p_val, args.seed)
+  idx_tr, idx_va, idx_te, _ = base.dividir_por_grupo(ds.samples, "fruto", args.p_train, args.p_val, args.seed, reparto=args.reparto)
   splits = {k: base.quitar_augmentadas(ds.samples, v) for k, v in [("train", idx_tr), ("val", idx_va), ("test", idx_te)]}
   loaders = {k: DataLoader(Subset(ds, v), batch_size=64, num_workers=0) for k, v in splits.items()}
 
@@ -183,11 +182,11 @@ if __name__ == "__main__":
   p.add_argument("--p_train", type=float, default=0.70)
   p.add_argument("--p_val", type=float, default=0.15)
   p.add_argument("--seed", type=int, default=42)
+  p.add_argument("--reparto", choices=["recortes", "grupos"], default="recortes", help="recortes: fotos completas, 70/15/15 en recortes (desde 2026-10-21); grupos: el reparto anterior, para reproducir corridas viejas")
   p.add_argument("--gpu", type=int, default=1)
   p.add_argument("--entity", default="MercoIA")
   p.add_argument("--project", default="clasificacion_frutas")
-  p.add_argument("--wandb_key", default=os.environ.get("WANDB_API_KEY", ""))
+  p.add_argument("--wandb_key", default="cd514a4398a98306cdedf0ffb4ed08532e9734e5")
   args = p.parse_args()
-  if args.wandb_key:   # si no, wandb usa la sesión guardada (wandb login)
-    wandb.login(key=args.wandb_key)
+  wandb.login(key=args.wandb_key)
   main(args)

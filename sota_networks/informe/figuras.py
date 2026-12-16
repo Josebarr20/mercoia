@@ -63,7 +63,7 @@ def calcular_cms(args, tag):
   R.base.fijar_semilla(42)
   ds = R.solo_fruta(R.base.ImageFolderSinVacias(args.data, transform=R.base.construir_transforms(224)[1]), args.fruta)
   n = len(ds.classes)
-  tr, va, te, _ = R.base.dividir_por_grupo(ds.samples, "fruto", 0.70, 0.15, 42)
+  tr, va, te, _ = R.base.dividir_por_grupo(ds.samples, "fruto", 0.70, 0.15, 42, reparto=args.reparto)
   splits = {k: R.base.quitar_augmentadas(ds.samples, v) for k, v in [("train", tr), ("val", va), ("test", te)]}
   loaders = {k: DataLoader(Subset(ds, v), batch_size=64, num_workers=0) for k, v in splits.items()}
   cms = {"clases": ds.classes}
@@ -134,8 +134,8 @@ def main(args):
         if i < 2: axs[i, j].set_xticklabels([])
     fig.tight_layout(); guardar(fig, out / f"cm_{m}"); plt.close(fig)
 
-  # Compromiso tamaño vs desempeño (aug=base)
-  spec = [r for r in csv.DictReader(open(AQUI.parent / "reporte" / f"especificaciones_{args.fruta}{args.tag}.csv", encoding="utf-8")) if r["aug"] == "base"]
+  # Compromiso tamaño vs desempeño (aug=base por defecto, --aug_costo para otro nivel)
+  spec = [r for r in csv.DictReader(open(AQUI.parent / "reporte" / f"especificaciones_{args.fruta}{args.tag}.csv", encoding="utf-8")) if r["aug"] == args.aug_costo]
   fig, axs = plt.subplots(1, 2, figsize=(7.2, 2.6))
   for ax, x in zip(axs, ["pesos_MB", "mem_infer_MB"]):
     # etiquetas alternadas arriba/abajo entre redes con el mismo F1 (en orden de x), para que no se encimen
@@ -162,6 +162,8 @@ if __name__ == "__main__":
   p.add_argument("--tag", default="", help="sufijo de las corridas, p. ej. _balance_data_etq")
   p.add_argument("--data", default=str(AQUI.parent.parent / "Algorithm" / "data"))
   p.add_argument("--gpu", type=int, default=1)
+  p.add_argument("--reparto", choices=["recortes", "grupos"], default="recortes", help="recortes: fotos completas, 70/15/15 en recortes (desde 2026-10-21); grupos: el reparto anterior, para reproducir corridas viejas")
+  p.add_argument("--aug_costo", default="base", choices=["none", "base", "fuerte"], help="nivel de aumento de la figura de compromiso")
   p.add_argument("--entity", default="MercoIA")
   p.add_argument("--project", default="clasificacion_frutas")
   args = p.parse_args()

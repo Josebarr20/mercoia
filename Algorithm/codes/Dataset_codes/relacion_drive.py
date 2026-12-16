@@ -15,7 +15,6 @@ Uso:  python relacion_drive.py
 import csv
 import hashlib
 import json
-import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -23,8 +22,7 @@ from PIL import Image, ImageOps
 
 AQUI = Path(__file__).resolve().parent
 LOCAL = AQUI.parents[1] / "Our_dataset_sin_segmen"
-# Carpeta de Drive sincronizada con Drive para escritorio; se cambia con la variable de entorno MERCOIA_DRIVE
-DRIVE = Path(os.environ.get("MERCOIA_DRIVE", r"G:\.shortcut-targets-by-id\1GE5YaMwrv6F7UQPn4n6kKE8TroTh5Knv\Base de datos imagenes"))
+DRIVE = Path(r"G:\.shortcut-targets-by-id\1GE5YaMwrv6F7UQPn4n6kKE8TroTh5Knv\Base de datos imagenes")
 FRUTAS = {"mora": ("Moras", "Moras"), "pina": ("Pinas", "Piñas"), "banano": ("bananos", "Bananos")}
 EXT = {".jpg", ".jpeg", ".png"}
 UMBRAL = 10          # bits distintos de 64; fotos iguales recomprimidas dan 0-4, fotos distintas > 20

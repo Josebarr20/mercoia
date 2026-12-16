@@ -7,8 +7,10 @@ Algorithm/codes/Dataset_codes/data/*
 !Algorithm/codes/Dataset_codes/data/etiquetas.csv
 !Algorithm/codes/Dataset_codes/data/relacion_drive.csv
 !Algorithm/codes/Dataset_codes/data/revision_cambios.csv
+!Algorithm/codes/Dataset_codes/data/revision_mora_2026-12-*.csv
+!Algorithm/codes/Dataset_codes/data/dataset_entrenamiento.csv
 
-# --- Pesos: solo se versionan los dos modelos recomendados de inferencia/pesos/ ---
+# --- Pesos: solo se versionan los modelos finales de inferencia/pesos/ (Git LFS) ---
 *.pt
 *.pth
 !inferencia/pesos/*.pth

@@ -158,12 +158,18 @@ def construir_transforms(img_size: int):
     return tf_train, tf_eval
 
 
-def dividir_por_grupo(samples, nivel="fruto", p_train=0.70, p_val=0.15, seed=42):
+def dividir_por_grupo(samples, nivel="fruto", p_train=0.70, p_val=0.15, seed=42, reparto="grupos"):
     """Split estratificado repartiendo GRUPOS (frutos), no fotos sueltas.
 
     - samples: lista [(ruta, clase_idx), ...] (de ImageFolder).
+    - reparto="grupos": el 70/15/15 se aplica al NÚMERO de grupos de cada clase (experimentos hasta 2026-10-20).
+      reparto="recortes": los grupos se asignan, de mayor a menor, al conjunto más lejos de su meta, para que el
+      70/15/15 se cumpla en número de recortes originales. Evita que una foto con muchos recortes de una clase
+      pequeña (p. ej. 12 de 40 antracnosis) caiga entera en prueba y deje al entrenamiento sin ejemplos.
     Devuelve (idx_train, idx_val, idx_test, grupos_por_clase).
     """
+    if reparto == "recortes":
+        return _dividir_por_recortes(samples, nivel, p_train, p_val, seed)
     grupos = defaultdict(list)
     for i, (ruta, clase) in enumerate(samples):
         grupos[(clase, llave_de_grupo(Path(ruta).name, nivel))].append(i)
@@ -199,6 +205,49 @@ def dividir_por_grupo(samples, nivel="fruto", p_train=0.70, p_val=0.15, seed=42)
             idx_test += grupo
 
     return sorted(idx_train), sorted(idx_val), sorted(idx_test), grupos_por_clase
+
+
+def _dividir_por_recortes(samples, nivel, p_train, p_val, seed):
+    """Cada FOTO (con todos sus recortes, de todas las clases y sus copias aug_*) va a un solo conjunto. Las fotos
+    se asignan de la más "pesada" a la más liviana (la que representa la mayor fracción de alguna clase) al conjunto
+    con más déficit respecto a su meta, ponderado por las clases que contiene."""
+    por_foto = defaultdict(list)
+    for i, (ruta, _clase) in enumerate(samples):
+        por_foto[llave_de_grupo(Path(ruta).name, nivel)].append(i)
+    es_orig = [not es_augmentada(Path(r).name) for r, _ in samples]
+    n_foto = {f: Counter(samples[i][1] for i in idx if es_orig[i]) for f, idx in por_foto.items()}
+    total = Counter()
+    for c in n_foto.values():
+        total.update(c)
+    props = (p_train, p_val, 1 - p_train - p_val)
+    tam = [Counter(), Counter(), Counter()]
+    rng = random.Random(seed)
+    fotos = sorted(por_foto)
+    rng.shuffle(fotos)
+    fotos.sort(key=lambda f: max((n / total[c] for c, n in n_foto[f].items()), default=0), reverse=True)
+    asignado = {}
+    for f in fotos:
+        def deficit(k):
+            return sum(n / total[c] * (props[k] - tam[k][c] / total[c]) for c, n in n_foto[f].items())
+        k = max(range(3), key=deficit)
+        asignado[f] = k; tam[k].update(n_foto[f])
+    for c in total:                                    # cada clase con al menos una foto en val y en test
+        fotos_c = [f for f in fotos if n_foto[f][c]]
+        if len(fotos_c) < 3:
+            continue
+        for k in (1, 2):
+            if not tam[k][c]:
+                f = min((f for f in fotos_c if asignado[f] == 0), key=lambda f: sum(n_foto[f].values()), default=None)
+                if f is not None:
+                    asignado[f] = k; tam[0].subtract(n_foto[f]); tam[k].update(n_foto[f])
+    conjuntos = ([], [], [])
+    for f, k in asignado.items():
+        conjuntos[k].extend(por_foto[f])
+    grupos_por_clase = defaultdict(list)               # misma forma que en el reparto por grupos
+    for f, idx in por_foto.items():
+        for c in {samples[i][1] for i in idx}:
+            grupos_por_clase[c].append([i for i in idx if samples[i][1] == c])
+    return sorted(conjuntos[0]), sorted(conjuntos[1]), sorted(conjuntos[2]), grupos_por_clase
 
 
 def quitar_augmentadas(samples, indices):

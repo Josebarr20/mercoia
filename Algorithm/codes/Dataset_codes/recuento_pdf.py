@@ -25,12 +25,12 @@ FRUTAS = [("Mora", "Moras", "Moras", "Mora"), ("Piña", "Pinas", "Pinas", "Pina"
 IMG = {".png", ".jpg", ".jpeg"}
 MES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 MES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-NOMBRE = {"sana": "Sana", "sano": "Sano", "antracnosis": "Antracnosis", "moho_gris": "Moho gris",
+NOMBRE = {"sana": "Sana", "sano": "Sano", "antracnosis": "Antracnosis", "moho_gris": "Moho gris (incluye botritis)",
           "botritis": "Botritis", "fusarium": "Fusarium", "pudricion": "Pudrición", "phytophthora": "Phytophthora",
           "dano_externo": "Daño externo (cortes, mordidas)", "trips": "Trips"}
 NO_CLASE = ("_descartado", "_corte_interno")       # etiquetados pero que no son una condición del fruto
 # Clases definidas en la herramienta de etiquetado (para mostrar también las que aún tienen 0)
-DEFINIDAS = {"Mora": ["sana", "antracnosis", "moho_gris", "botritis", "fusarium"],
+DEFINIDAS = {"Mora": ["sana", "antracnosis", "moho_gris"],
              "Piña": ["sana", "pudricion", "phytophthora", "fusarium", "dano_externo"],
              "Banano": ["sano", "fusarium", "phytophthora", "trips"]}
 # Paleta validada (slots 1 y 2 de la paleta de referencia) + neutros

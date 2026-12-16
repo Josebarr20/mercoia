@@ -7,8 +7,7 @@ Cada imagen recibe su propia etiqueta de forma individual.
 
 CLASES (13). Las teclas se reutilizan por tipo de fruta (nunca se muestran dos frutas
 a la vez, así que no hay ambigüedad):
-    moras   ->  1 = mora_sana         2 = mora_antracnosis   3 = mora_moho_gris
-                4 = mora_brotritis    5 = mora_fusarium
+    moras   ->  1 = mora_sana         2 = mora_antracnosis   3 = mora_moho_gris (incluye botritis)
     pinas   ->  1 = pina_sana         2 = pina_fusarium      3 = pina_pudricion
                 4 = pina_phytopthora  5 = pina_afectacion_externa
     bananos ->  1 = banano_sano       2 = banano_fusarium    3 = banano_phytophthora
@@ -69,9 +68,7 @@ CLASES_POR_FRUTA = {
     "Moras": {
         "1": "mora_sana",
         "2": "mora_antracnosis",
-        "3": "mora_moho_gris",
-        "4": "mora_botritis",
-        "5": "mora_fusarium",
+        "3": "mora_moho_gris",       # incluye botritis (Botrytis cinerea es el moho gris), unificadas el 2026-10-21
     },
     "Pinas": {
         "1": "pina_sana",

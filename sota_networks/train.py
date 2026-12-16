@@ -34,8 +34,8 @@ import models              # noqa: E402
 
 
 def solo_fruta(ds, fruta):
-  """Deja en el ImageFolder solo las clases '<fruta>_*' y reindexa las etiquetas desde 0."""
-  clases = [c for c in ds.classes if c.startswith(fruta + "_")]
+  """Deja en el ImageFolder solo las clases '<fruta>_*' (fruta='todas': un solo modelo para las tres) y reindexa."""
+  clases = [c for c in ds.classes if fruta == "todas" or c.startswith(fruta + "_")]
   if not clases:
     raise SystemExit(f"No hay clases '{fruta}_*' en {ds.root}. Clases: {ds.classes}")
   mapa = {ds.class_to_idx[c]: i for i, c in enumerate(clases)}
@@ -91,7 +91,7 @@ def main(args):
   ds_tr = solo_fruta(base.ImageFolderSinVacias(args.data, transform=tf_train), args.fruta)
   ds_ev = solo_fruta(base.ImageFolderSinVacias(args.data, transform=tf_eval), args.fruta)
   class_names, num_classes = ds_tr.classes, len(ds_tr.classes)
-  idx_tr, idx_va, idx_te, _ = base.dividir_por_grupo(ds_tr.samples, "fruto", args.p_train, args.p_val, args.seed)
+  idx_tr, idx_va, idx_te, _ = base.dividir_por_grupo(ds_tr.samples, "fruto", args.p_train, args.p_val, args.seed, reparto=args.reparto)
   idx_va = base.quitar_augmentadas(ds_tr.samples, idx_va)
   idx_te = base.quitar_augmentadas(ds_tr.samples, idx_te)
   if args.aug == "none":
@@ -133,13 +133,14 @@ def main(args):
   scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=args.milestones, gamma=args.gamma)
   scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
-  if args.wandb_key:   # si no, wandb usa la sesión guardada (wandb login)
-    wandb.login(key=args.wandb_key)
+  wandb.login(key=args.wandb_key)
   wandb.init(entity=args.entity, project=args.project, name=path_name, config=vars(args))
   wandb.config.update({"params_M": params_M, "entrenables_M": entrenables_M, "clases": class_names,
                        "n_train": len(idx_tr), "n_val": len(idx_va), "n_test": len(idx_te)})
 
-  current_acc, best_epoch, t0 = 0.0, 0, time.time()
+  # Mejor checkpoint por --criterio en validación (f1 = F1 macro, desempate por menor pérdida; acc = exactitud).
+  # Con clases muy desbalanceadas la exactitud premia al modelo que predice siempre la clase mayoritaria.
+  mejor, best_epoch, t0 = (-1.0, float("inf")), 0, time.time()
   for epoch in range(args.num_epochs):
     model.train()
     train_loss = MeanMetric().to(device)
@@ -165,9 +166,10 @@ def main(args):
     val_loss, val_acc, val_f1, y_true, y_pred = evaluar(model, valoader, CE_EVAL, num_classes, device, "  val")
     scheduler.step()
 
-    if val_acc > current_acc:
-      current_acc, best_epoch = val_acc, epoch + 1
-      print(f"Saving model with Accuracy: {current_acc:.4f}")
+    actual = (val_f1, -val_loss) if args.criterio == "f1" else (val_acc, -val_loss)
+    if actual > (mejor[0], -mejor[1]):
+      mejor, best_epoch = (actual[0], -actual[1]), epoch + 1
+      print(f"Saving model with {args.criterio} {mejor[0]:.4f} (val_loss {mejor[1]:.4f})")
       torch.save({"model_state_dict": model.state_dict(), "arquitectura": args.modelo,
                   "clases": class_names, "img_size": args.im_res}, model_path / "model.pth")
 
@@ -226,13 +228,16 @@ if __name__ == "__main__":
                       help="none: sin augmentación; base: la de efficenet.py + copias aug_*; fuerte: base + TrivialAugmentWide")
   parser.add_argument("--congelar", action="store_true", help="Entrena solo la cabeza (sonda lineal)")
   parser.add_argument("--balance", action="store_true", help="Pérdida ponderada por frecuencia de clase en train")
+  parser.add_argument("--reparto", choices=["recortes", "grupos"], default="recortes", help="recortes: fotos completas, 70/15/15 en recortes (desde 2026-10-21); grupos: el reparto anterior, para reproducir corridas viejas")
+  parser.add_argument("--criterio", choices=["f1", "acc"], default="f1",
+                      help="Métrica de validación para elegir el mejor checkpoint (antes del 2026-10-21: acc)")
   parser.add_argument("--cm_cada", type=int, default=10, help="Guardar matriz de confusión de val cada N épocas")
   parser.add_argument("--gpu", type=int, default=1)
   parser.add_argument("--workers", type=int, default=8)
   parser.add_argument("--seed", type=int, default=42)
   parser.add_argument("--entity", type=str, default="MercoIA")
   parser.add_argument("--project", type=str, default="clasificacion_frutas")
-  parser.add_argument("--wandb_key", type=str, default=os.environ.get("WANDB_API_KEY", ""))
+  parser.add_argument("--wandb_key", type=str, default="cd514a4398a98306cdedf0ffb4ed08532e9734e5")
 
   args = parser.parse_args()
   print(args)

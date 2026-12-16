@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/PyTorch-2.13-ee4c2c?style=flat-square" alt="PyTorch">
 </p>
 
-**MERCOIA** es un dataset de imágenes RGB de frutos de mora, piña y banano tomadas en campo con celular, y un banco de pruebas para el diagnóstico de enfermedades con redes neuronales. Las fotos se segmentan con SAM 3 en recortes de un fruto (o un racimo, en banano), los recortes se etiquetan a mano y sobre ellos se comparan ocho arquitecturas de clasificación del estado del arte con el mismo protocolo. Este repositorio contiene el código del pipeline completo (desde la descarga de las fotos hasta la inferencia), las etiquetas, los resultados de los 72 entrenamientos y los dos modelos recomendados para el prototipo móvil.
+**MERCOIA** es un dataset de imágenes RGB de frutos de mora, piña y banano tomadas en campo con celular, y un banco de pruebas para el diagnóstico de enfermedades con redes neuronales. Las fotos se segmentan con SAM 3 en recortes de un fruto (o un racimo, en banano), los recortes se etiquetan a mano y sobre ellos se comparan ocho arquitecturas de clasificación del estado del arte con el mismo protocolo. Este repositorio contiene el código del pipeline completo (desde la descarga de las fotos hasta la inferencia), las etiquetas, los resultados de los entrenamientos y los **modelos finales de diciembre de 2026**, uno por fruta, elegidos por validación cruzada.
 
 ## Contenido
 
@@ -21,6 +21,7 @@
 - [Inicio rápido](#inicio-rápido)
 - [Redes evaluadas](#redes-evaluadas)
 - [Protocolo y métricas](#protocolo-y-métricas)
+- [Modelos finales](#modelos-finales-diciembre-de-2026)
 - [Resultados](#resultados)
 - [Limitaciones](#limitaciones)
 - [Estructura del repositorio](#estructura-del-repositorio)
@@ -28,7 +29,7 @@
 
 ## El dataset
 
-Estado al 21 de octubre de 2026. Un **recorte** es la imagen de un solo fruto sobre fondo blanco producida por SAM 3; de una foto salen uno o varios recortes. Los recortes **pendientes** ya están segmentados pero todavía no tienen etiqueta.
+La base de datos es la que se capturó en campo y se etiquetó a mano con el agrónomo del proyecto; no incluye imágenes sintéticas. Fotos y recortes al 21 de octubre de 2026; etiquetas con las revisiones hechas hasta el 10 de diciembre de 2026. Un **recorte** es la imagen de un solo fruto sobre fondo blanco producida por SAM 3; de una foto salen uno o varios recortes. Los recortes **pendientes** ya están segmentados pero todavía no tienen etiqueta.
 
 | Fruta | Fotos | Días de captura | Recortes | Etiquetados | Pendientes | Avance |
 |---|---:|---:|---:|---:|---:|---:|
@@ -43,15 +44,29 @@ Recortes etiquetados por clase:
 
 | Mora | | Piña | | Banano | |
 |---|---:|---|---:|---|---:|
-| Sana | 2 062 | Sana | 642 | Sano | 854 |
-| Antracnosis | 45 | Pudrición | 97 | Trips | 34 |
-| Moho gris | 33 | Fusarium | 68 | Phytophthora | 12 |
-| Botritis | 14 | Daño externo (cortes, mordidas) | 29 | Fusarium | 0 |
-| Fusarium | 1 | Phytophthora | 22 | | |
+| Sana | 2 058 | Sana | 636 | Sano | 851 |
+| Antracnosis | 41 | Pudrición | 100 | Trips | 33 |
+| Moho gris | 47 | Fusarium | 68 | Phytophthora | 10 |
+| | | Daño externo (cortes, mordidas) | 29 | Fusarium | 0 |
+| | | Phytophthora | 22 | | |
 | | | Corte interno (no se entrena) | 6 | | |
-| Descartados (ilegibles) | 153 | Descartados | 793 | Descartados | 520 |
+| Descartados (ilegibles) | 162 | Descartados | 796 | Descartados | 526 |
 
-Las etiquetas están en [`Algorithm/codes/Dataset_codes/data/etiquetas.csv`](Algorithm/codes/Dataset_codes/data/etiquetas.csv) (columnas `objeto, fruta, clase`). El 7 de octubre de 2026 se revisaron una por una las clases de enfermedad y una muestra de las sanas, en láminas numeradas, cruzando cada etiqueta con la predicción de un modelo entrenado por validación cruzada; cambiaron 121 de 2 055 etiquetas ([`revision_cambios.csv`](Algorithm/codes/Dataset_codes/data/revision_cambios.csv)). El 21 de octubre de 2026 se revisaron del mismo modo, con `revision_sesion.py`, los 2 317 recortes de la sesión de etiquetado del día anterior, y se descartaron 416 que mostraban solo hojas, corona, fondo o fragmentos ilegibles. Criterios de etiquetado acordados:
+En mora, la clase botritis se unificó con moho gris el 21 de octubre de 2026.
+
+Las etiquetas están en [`Algorithm/codes/Dataset_codes/data/etiquetas.csv`](Algorithm/codes/Dataset_codes/data/etiquetas.csv) (columnas `objeto, fruta, clase`). El 7 de octubre de 2026 se revisaron una por una las clases de enfermedad y una muestra de las sanas, en láminas numeradas, cruzando cada etiqueta con la predicción de un modelo entrenado por validación cruzada; cambiaron 121 de 2 055 etiquetas ([`revision_cambios.csv`](Algorithm/codes/Dataset_codes/data/revision_cambios.csv)). El 21 de octubre de 2026 se revisaron del mismo modo, con `revision_sesion.py`, los 2 317 recortes de la sesión de etiquetado del día anterior, y se descartaron 416 que mostraban solo hojas, corona, fondo o fragmentos ilegibles.
+
+**Base de datos de entrenamiento.** Los modelos finales se entrenaron con 3 647 recortes de esa base, llevados a 512 px y agrupados en las clases de la tabla siguiente. La lista exacta, recorte por recorte, está en [`dataset_entrenamiento.csv`](Algorithm/codes/Dataset_codes/data/dataset_entrenamiento.csv). Las fotos reservadas para la prueba final (`inferencia/*_test`) no están en ella.
+
+| Fruta | Clases de entrenamiento | Recortes |
+|---|---|---:|
+| Mora | sana 1 944 · antracnosis 31 · moho gris 10 | 1 985 |
+| Piña | sana 606 · enferma 197 (pudrición, fusarium, phytophthora y daño externo) | 803 |
+| Banano | sano 821 · enfermo 38 (trips y phytophthora) | 859 |
+
+En mora hay menos enfermas que en `etiquetas.csv` porque el 9 y el 10 de diciembre de 2026 se revisaron de nuevo, una por una, las moras marcadas como enfermas: las que no mostraban signos claros pasaron a sana o se excluyeron. Esas dos revisiones están en [`revision_mora_2026-12-09.csv`](Algorithm/codes/Dataset_codes/data/revision_mora_2026-12-09.csv) y [`revision_mora_2026-12-10.csv`](Algorithm/codes/Dataset_codes/data/revision_mora_2026-12-10.csv), con el motivo de cada cambio, y se aplican con `aplicar_revision.py` y `aplicar_revision_v4.py`.
+
+Criterios de etiquetado:
 
 - **Mora.** Drupas secas, pardas o momificadas → antracnosis. Cubierta gris o blanquecina, polvorienta → moho gris. Moras rojas o verdes inmaduras y "drupa blanca" por sol → sana.
 - **Piña.** Pudrición solo con tejido podrido visible, sin importar la madurez. Cortes, grietas y mordidas → daño externo, que es una clase aparte y no cuenta como enfermedad. Fotos de piña cortada por dentro → corte interno, que no se usa para entrenar.
@@ -128,15 +143,19 @@ La segmentación necesita además `sam3.pt` (3.4 GB), que Meta distribuye con li
 
 ## Inicio rápido
 
-**Inferencia** con los modelos incluidos (solo necesita `torch`, `torchvision` y `Pillow`; funciona en CPU):
+**Inferencia** con los modelos finales. Los pesos están en Git LFS: instale [Git LFS](https://git-lfs.com) y ejecute `git lfs pull` después de clonar (2,2 GB).
 
 ```bash
 cd inferencia
-python inferencia.py --pesos pesos/mora_efficientnet_b0.pth    --entrada mora_test
-python inferencia.py --pesos pesos/pina_mobilenet_v3_large.pth --entrada pina_test
+# mora: ensamble de cinco redes
+python inferencia.py --pesos pesos/mora_efficientnet_v2_s.pth pesos/mora_dinov2_vitb14_ft.pth pesos/mora_dinov2_vitb14_ft_v3s2.pth pesos/mora_dinov2_vitb14_ft_v3.pth pesos/mora_dinov2_vitb14_ft_v4s2.pth --entrada mora_test
+# banano: ensamble de dos redes
+python inferencia.py --pesos pesos/banano_efficientnet_v2_s.pth pesos/banano_dinov2_vitb14_ft.pth --entrada banano_test
+# piña
+python inferencia.py --pesos pesos/pina_convnext_tiny.pth --entrada pina_test
 ```
 
-La entrada es una imagen o una carpeta de **recortes** (fruto sobre fondo blanco). Si la carpeta trae un `etiquetas.csv`, el script compara cada predicción con su etiqueta.
+La entrada es una imagen o una carpeta de **recortes** (fruto sobre fondo blanco). Con varios archivos en `--pesos` se promedian las probabilidades de las redes. Si la carpeta trae un `etiquetas.csv`, el script compara cada predicción con su etiqueta. Las redes DINOv2 descargan su código con `torch.hub` la primera vez, así que esa vez hace falta internet.
 
 **Actualizar el dataset** con fotos nuevas de Drive:
 
@@ -197,7 +216,25 @@ Métricas:
 - **Intervalo de confianza** de Clopper–Pearson al 95 % para la exactitud, porque los conjuntos de prueba son pequeños.
 - **Costo**: parámetros, tamaño de los pesos, tiempo de entrenamiento, tiempo de inferencia (lote 1, fp16, mediana de 200 pasadas tras 30 de calentamiento) y memoria GPU pico en inferencia, medidos en una NVIDIA RTX 4070 de 12 GB.
 
+## Modelos finales (diciembre de 2026)
+
+Son los que dieron el mejor resultado y los que están en `inferencia/pesos/`. Se eligieron por **validación cruzada de 5 pliegues agrupada por foto**, con tres semillas, sobre la base de datos de entrenamiento descrita arriba. La métrica es el F1 macro de las predicciones fuera de pliegue. El detalle está en [`reporte_clasificador_2026-12-16.pdf`](resultados/informes/reporte_clasificador_2026-12-16.pdf).
+
+| Fruta | Modelo | Clases | F1 macro (validación cruzada) | Prueba final |
+|---|---|---|---:|---:|
+| Mora | Ensamble de 5: EfficientNetV2-S y cuatro DINOv2 ViT-B/14 afinadas | antracnosis / moho gris / sana | 0,761 | 34 de 36 |
+| Banano | Ensamble de 2: EfficientNetV2-S y DINOv2 ViT-B/14 afinada | enfermo / sano | 0,841 | 33 de 35 |
+| Piña | ConvNeXt-Tiny | enferma / sana | 0,939 | 47 de 52 |
+
+- **Prueba final**: recortes de fotos reservadas que nunca entraron al entrenamiento (`inferencia/mora_test`, `banano_test` y `pina_test`). Las predicciones están en [`resultados/prueba_final/`](resultados/prueba_final/).
+- **Mora** es la fruta más difícil: hay 41 moras enfermas de unas 22 fotos. En la prueba final el ensamble acierta las 33 sanas y 1 de las 3 enfermas.
+- **Imágenes sintéticas**: no forman parte de la base de datos. Dos de las cinco redes de mora (`_v3s2` y `_v4s2`) las usaron como aumento de las clases enfermas durante el entrenamiento; la validación se hizo siempre solo con imágenes reales.
+- **Piña liviana**: `pina_mobilenet_v3_large.pth` (17 MB) es la alternativa para equipos con poca memoria. En la prueba final acierta 50 de 52; no se midió con el protocolo de validación cruzada.
+- **Reproducir**: `sota_networks/ajuste/cv.py` hace la validación cruzada y, con `--final`, entrena con todos los datos y guarda los pesos; `recalificar.py` califica ensambles con las predicciones guardadas; las corridas están en [`resultados_cv.csv`](sota_networks/ajuste/resultados_cv.csv).
+
 ## Resultados
+
+Esta sección es la comparación de arquitecturas de septiembre y octubre de 2026, hecha con una sola partición 70/15/15 y con el dataset de ese momento. Sirvió para escoger las familias de redes; los modelos vigentes son los de la sección anterior.
 
 Todas las corridas están en [`resultados/resultados.csv`](resultados/resultados.csv) y el costo de cada una en `resultados/especificaciones_*.csv`. Los informes técnicos completos (en LaTeX) están en [`resultados/informes/`](resultados/informes/).
 
@@ -264,21 +301,12 @@ En una GPU con una sola imagen manda el número de lanzamientos de kernel, por e
 
 <p align="center"><img src="resultados/figuras/pina/compromiso.png" width="90%"></p>
 
-### Modelos recomendados
-
-| Fruta | Modelo | Archivo | Prueba interna | Prueba con 10 recortes no vistos |
-|---|---|---|---|---|
-| Mora | EfficientNet-B0, aumento `base` | `inferencia/pesos/mora_efficientnet_b0.pth` (16 MB) | 45/45 | 4/10 |
-| Piña | MobileNetV3-L, sin aumento | `inferencia/pesos/pina_mobilenet_v3_large.pth` (17 MB) | 74/74 | 9/10 |
-
-La prueba con recortes no vistos usa las carpetas `inferencia/mora_test` y `inferencia/pina_test`, con etiquetas revisadas.
-
 ## Limitaciones
 
-- **Mora generaliza mal fuera de sus sesiones.** El 100 % interno de mora se obtuvo con un conjunto de prueba de las mismas sesiones de captura que el entrenamiento, en el que cada clase venía casi de una sola sesión; con recortes de otras fotos y etiquetas revisadas acierta 4 de 10. Hay que reentrenarlo con el dataset reconstruido desde `etiquetas.csv`.
-- **Pocas imágenes enfermas.** Los resultados de arriba se obtuvieron con el dataset de inicios de octubre (44 antracnosis y 32 moho gris en mora, 39 piñas enfermas). Los conjuntos de prueba tenían de 4 a 8 imágenes enfermas, así que los intervalos de confianza son anchos (74/74 → [0.951, 1.000]). El dataset actual tiene 93 moras, 216 piñas y 46 bananos afectados etiquetados: hay que reentrenar.
-- **Una sola semilla** y sin prueba en una sesión de captura independiente.
-- **Costo medido en GPU de escritorio**, no en el celular de destino.
+- **Pocas imágenes enfermas.** La base de entrenamiento tiene 41 moras, 197 piñas y 38 bananos afectados. En mora, una sola imagen mueve el F1 macro cerca de 0,02 y la semilla lo mueve 0,05 o más.
+- **Mora detecta pocas enfermas en fotos nuevas.** En la prueba final acierta 1 de 3. Hacen falta fotos reales de moras enfermas de plantas distintas, en especial frutos secos o momificados.
+- **Prueba final pequeña.** Entre 35 y 52 recortes por fruta; sirve para detectar falsas alarmas, no para medir la detección de enfermedad.
+- **Costo medido en GPU de escritorio**, no en el celular de destino. El ensamble de mora pasa cada recorte por cinco redes.
 
 ## Estructura del repositorio
 
@@ -303,21 +331,26 @@ mercoia/
 │       ├── estado_dataset.py            # recuento del dataset en Excel
 │       ├── recuento_pdf.py              # recuento del dataset en PDF, por fruta, clase y sesión
 │       ├── armar_drive.py               # copia organizada por fruta y clase para Google Drive
-│       └── data/                        # etiquetas.csv, relacion_drive.csv, revision_cambios.csv
+│       ├── aplicar_revision*.py         # aplican las revisiones de mora de diciembre
+│       └── data/                        # etiquetas.csv, dataset_entrenamiento.csv, revisiones, relacion_drive.csv
 ├── sota_networks/
 │   ├── models.py                        # las 8 arquitecturas
 │   ├── train.py · run_all.py            # entrenamiento de una red / de las 8
 │   ├── reporte.py                       # costo: tiempo, memoria, pesos
 │   ├── predecir.py                      # inferencia con cualquier checkpoint del banco
-│   └── informe/figuras.py               # curvas y matrices de confusión
+│   ├── informe/figuras.py               # curvas y matrices de confusión
+│   └── ajuste/                          # validación cruzada y ensambles de los modelos finales
+│       ├── cv.py · recalificar.py       # validación cruzada por foto / calificar ensambles
+│       └── resultados_cv.csv            # todas las corridas
 ├── inferencia/
 │   ├── inferencia.py                    # script autocontenido
-│   ├── pesos/                           # modelos recomendados de mora y piña
-│   └── mora_test/ · pina_test/          # 10 recortes etiquetados por fruta
+│   ├── pesos/                           # modelos finales de mora, banano y piña (Git LFS)
+│   └── mora_test/ · banano_test/ · pina_test/   # prueba final: recortes de fotos reservadas
 └── resultados/
     ├── resultados.csv · especificaciones_*.csv
     ├── figuras/                         # curvas, matrices, compromiso tamaño/F1
-    └── informes/                        # informes técnicos en PDF
+    ├── prueba_final/                    # predicciones de los modelos finales en la prueba final
+    └── informes/                        # informes técnicos y reporte del clasificador en PDF
 ```
 
 ## Cita y autoría
